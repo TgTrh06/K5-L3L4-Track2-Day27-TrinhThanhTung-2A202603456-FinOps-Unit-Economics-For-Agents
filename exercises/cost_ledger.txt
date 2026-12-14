@@ -1,0 +1,6 @@
+Request RAG (Sonnet 5.5, không cache): $0.0214
+
+Chi phí theo cấu hình (USD)
+Cấu hình     Xử lý được   Calls   USD/call     LLM    Tool   Người    Tổng   USD/resolved
+A · Sonnet     92/100     300     0.0100    3.00    0.20   12.00   15.20       0.165217
+B · Haiku      70/100     400     0.0005    0.20    0.20   45.00   45.40       0.648571

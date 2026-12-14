@@ -52,8 +52,10 @@ def load_pairs(path=None) -> list[dict]:
 
 def score_pairs(pairs, embed_fn=embed):
     """Với mỗi cặp, trả về dict gồm mọi key cũ + "similarity" = cosine(embed(cached), embed(incoming))."""
-    # TODO 1
-    raise NotImplementedError("TODO 1: score_pairs")
+    return [
+        {**pair, "similarity": cosine(embed_fn(pair["cached"]), embed_fn(pair["incoming"]))}
+        for pair in pairs
+    ]
 
 
 def evaluate_threshold(scored, threshold, guard=None):
@@ -64,14 +66,28 @@ def evaluate_threshold(scored, threshold, guard=None):
         threshold, hits, true_hits (hit có same_answer=True), false_hits (hit có same_answer=False),
         hit_rate = hits / số cặp, false_hit_rate = false_hits / hits (0.0 nếu không có hit)
     """
-    # TODO 2
-    raise NotImplementedError("TODO 2: evaluate_threshold")
+    hits = true_hits = 0
+    for pair in scored:
+        if pair["similarity"] < threshold:
+            continue
+        if guard is not None and not guard(pair["cached"], pair["incoming"]):
+            continue
+        hits += 1
+        true_hits += pair["same_answer"]
+    false_hits = hits - true_hits
+    return {
+        "threshold": threshold,
+        "hits": hits,
+        "true_hits": true_hits,
+        "false_hits": false_hits,
+        "hit_rate": hits / len(scored) if scored else 0.0,
+        "false_hit_rate": false_hits / hits if hits else 0.0,
+    }
 
 
 def sweep(scored, thresholds, guard=None):
     """evaluate_threshold cho từng ngưỡng, giữ nguyên thứ tự."""
-    # TODO 3
-    raise NotImplementedError("TODO 3: sweep")
+    return [evaluate_threshold(scored, threshold, guard) for threshold in thresholds]
 
 
 def extract_entities(text: str) -> frozenset[str]:
@@ -81,14 +97,12 @@ def extract_entities(text: str) -> frozenset[str]:
     Bỏ dấu "#" ở đầu và viết HOA để so sánh. Không có entity -> frozenset().
     Gợi ý regex: r"#?\\w*\\d[\\w-]*"
     """
-    # TODO 4
-    raise NotImplementedError("TODO 4: extract_entities")
+    return frozenset(word.upper() for word in re.findall(r"\w*\d[\w-]*", text))
 
 
 def entity_guard(cached: str, incoming: str) -> bool:
     """Chỉ cho phép dùng cache khi hai câu có CÙNG tập entity."""
-    # TODO 5
-    raise NotImplementedError("TODO 5: entity_guard")
+    return extract_entities(cached) == extract_entities(incoming)
 
 
 if __name__ == "__main__":
@@ -96,9 +110,8 @@ if __name__ == "__main__":
     for s in sorted(scored, key=lambda x: -x["similarity"]):
         tag = "cùng đáp án" if s["same_answer"] else "KHÁC đáp án"
         print(f"{s['similarity']:.3f}  {tag:<12} {s['cached']}  ||  {s['incoming']}")
-    print(f"\n{'ngưỡng':>6} | {'hits':>4} | {'false hits':>10} | {'false-hit rate':>14} | với entity guard")
-    for th in (0.80, 0.85, 0.90, 0.95):
-        r = evaluate_threshold(scored, th)
-        g = evaluate_threshold(scored, th, guard=entity_guard)
-        print(f"{th:>6.2f} | {r['hits']:>4} | {r['false_hits']:>10} | {r['false_hit_rate']:>14.0%} | "
-              f"{g['hits']} hits, {g['false_hits']} false")
+    print("\nGuard | Ngưỡng | Hits | Đúng | Sai | Hit rate | Tỷ lệ sai trong số hit")
+    for label, guard in (("Không", None), ("Có", entity_guard)):
+        for r in sweep(scored, (0.80, 0.85, 0.90, 0.95), guard):
+            print(f"{label:>5} | {r['threshold']:>6.2f} | {r['hits']:>4} | {r['true_hits']:>4} | "
+                  f"{r['false_hits']:>3} | {r['hit_rate']:>8.2%} | {r['false_hit_rate']:.2%}")
